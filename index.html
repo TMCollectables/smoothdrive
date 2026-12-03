@@ -41,6 +41,7 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
 .trip{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .icon{width:48px;padding:0;display:grid;place-items:center}
 .icon svg{width:22px;height:22px}
+.ver{font-size:13px;font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums}
 .chip{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--warn);color:#1a1300;font-weight:700}
 .chip[hidden]{display:none}
 </style>
@@ -49,7 +50,7 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
-      SmoothDrive <span id="demoChip" class="chip" hidden>Demo</span>
+      SmoothDrive <span class="ver">V1.0</span> <span id="demoChip" class="chip" hidden>Demo</span>
     </div>
     <div id="trip" class="trip">0:00</div>
     <button id="gear" class="icon" aria-label="Settings and trip log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
