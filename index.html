@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+<title>SmoothDrive</title>
+<meta name="theme-color" content="#121416">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SmoothDrive">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+/* VOICE: calm instrument, readable at arm's length, no tapping while moving
+   IDEA: a car's instrument cluster: one needle, one word
+   PICTURE: tall g-meter; centre = steady, up = gas, down = brake
+   COLOUR+TYPE: asphalt ground, white ink, go / caution / stop signals; system sans, no downloads
+   LAYOUT: word + number left, meter right, trip counts and controls at the foot */
+:root{color-scheme:dark;--bg:#121416;--panel:#1c1f22;--line:#2c3034;--ink:#f3f4f2;--dim:#9aa1a6;--go:#34c27a;--warn:#f2b134;--stop:#ff5544;--tint:transparent}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:48px;padding:0 18px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #8fc7ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#flash{position:fixed;inset:0;pointer-events:none;background:var(--tint);opacity:0;transition:opacity .25s}
+body[data-l=warn]{--tint:rgba(242,177,52,.14)}
+body[data-l=hard]{--tint:rgba(255,85,68,.34)}
+body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
+#app{position:relative;min-height:100%;max-width:900px;margin:0 auto;display:grid;grid-template-rows:auto 1fr auto auto auto;gap:14px;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;gap:10px}
+.brand{flex:1;display:flex;align-items:center;gap:9px;font-weight:700;font-size:18px}
+.brand svg{width:30px;height:30px;flex:none}
+.trip{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.icon{width:48px;padding:0;display:grid;place-items:center}
+.icon svg{width:22px;height:22px}
+.chip{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--warn);color:#1a1300;font-weight:700}
+.chip[hidden]{display:none}
+</style>
+<div id="flash"></div>
+<main id="app">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
+      SmoothDrive <span id="demoChip" class="chip" hidden>Demo</span>
+    </div>
+    <div id="trip" class="trip">0:00</div>
+    <button id="gear" class="icon" aria-label="Settings and trip log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+  </header>
+
+<style>
+.cluster{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:16px;min-height:340px}
+.readout{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.word{font-weight:800;font-size:clamp(40px,11vw,72px);line-height:1;letter-spacing:-.01em;text-wrap:balance;transition:color .2s}
+body[data-l=warn] .word{color:var(--warn)}
+body[data-l=hard] .word{color:var(--stop)}
+.sub{color:var(--dim);font-size:17px;max-width:26ch}
+.prog{height:8px;max-width:260px;margin-top:6px;background:var(--line);border-radius:4px;overflow:hidden}
+.prog[hidden]{display:none}
+.prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+.g{margin-top:14px;font-weight:700;font-size:clamp(48px,15vw,104px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g small{font-size:.32em;color:var(--dim);margin-left:6px;font-weight:600}
+.meter{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ml{font-size:13px;color:var(--dim)}
+.track{position:relative;flex:1;width:56px;border-radius:24px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.zone{position:absolute;left:0;right:0;background:var(--stop);opacity:.16}
+#zA{top:0}#zB{bottom:0}
+.zero{position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:var(--dim);opacity:.7}
+.bar{position:absolute;left:9px;right:9px;top:50%;height:0;border-radius:8px;background:var(--go)}
+</style>
+  <section class="cluster">
+    <div class="readout">
+      <div id="word" class="word">Ready</div>
+      <div id="sub" class="sub">Mount the phone, then tap Start while the car is stopped</div>
+      <div id="prog" class="prog" hidden><i id="progI"></i></div>
+      <div class="g"><span id="gval">0.00</span><small>g</small></div>
+    </div>
+    <div class="meter" aria-hidden="true">
+      <span class="ml">Gas</span>
+      <div class="track"><div id="zA" class="zone"></div><div id="zB" class="zone"></div><div class="zero"></div><div id="bar" class="bar"></div></div>
+      <span class="ml">Brake</span>
+    </div>
+  </section>
+
+<style>
+.counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.counts div{padding:12px 4px;text-align:center}
+.counts b{display:block;font-size:32px;line-height:1.1;font-variant-numeric:tabular-nums}
+.counts span{font-size:13px;color:var(--dim)}
+.controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.primary{background:var(--ink);color:var(--bg);border:0;font-weight:700;font-size:18px;min-height:56px}
+.primary.on{background:var(--stop);color:#fff}
+.note{margin:0;color:var(--dim);font-size:14px;min-height:1.45em}
+@media (orientation:landscape) and (min-width:640px){
+  #app{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto 1fr auto auto}
+  .top{grid-column:1/-1}.cluster{grid-row:2/5;min-height:0}.counts{align-self:end}
+}
+</style>
+  <section class="counts">
+    <div><b id="nA">0</b><span>Hard starts</span></div>
+    <div><b id="nB">0</b><span>Hard stops</span></div>
+    <div><b id="nW">0</b><span>Close calls</span></div>
+  </section>
+  <section class="controls">
+    <button id="start" class="primary">Start</button>
+    <button id="demo">Demo</button>
+  </section>
+  <p id="note" class="note"></p>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:5;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--panel);border-radius:20px 20px 0 0;padding:20px 18px max(20px,env(safe-area-inset-bottom))}
+.panel h2{font-size:22px;margin:0 0 4px}
+.panel h3{font-size:17px;margin:18px 0 6px}
+.row{padding:10px 0;border-bottom:1px solid var(--line)}
+.sl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sl output{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink)}
+.tog{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.log{list-style:none;padding:0;margin:0}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.log .a{color:var(--warn)}.log .b{color:var(--stop)}
+.priv{color:var(--dim);font-size:14px;margin:16px 0 0}
+</style>
+<div id="sheet" class="sheet" hidden>
+  <div class="panel" role="dialog" aria-label="Settings">
+    <h2>Settings</h2>
+    <div class="row"><div class="sl"><label for="sA">Hard start at</label><output id="oA"></output></div><input id="sA" type="range" min="0.15" max="0.50" step="0.01"></div>
+    <div class="row"><div class="sl"><label for="sB">Hard stop at</label><output id="oB"></output></div><input id="sB" type="range" min="0.15" max="0.60" step="0.01"></div>
+    <div class="row tog"><label for="cS">Beep on events</label><input id="cS" type="checkbox"></div>
+    <div class="row tog"><label for="cV">Vibrate (Android)</label><input id="cV" type="checkbox"></div>
+    <div class="btns">
+      <button id="flip">Readings backwards? Flip</button>
+      <button id="recal">Recalibrate</button>
+      <button id="reset">New trip</button>
+    </div>
+    <h3>This trip</h3>
+    <ul id="log" class="log"></ul>
+    <p class="priv">No network, no location, no accounts. Everything stays on this phone.</p>
+    <div class="btns"><button id="close" class="primary" style="flex:1">Done</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const RANGE=0.6,G0=9.80665,MPHS=21.937;
+const S={acc:0.30,brk:0.35,sound:true,buzz:true,flip:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem('smoothdrive')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('smoothdrive',JSON.stringify({acc:S.acc,brk:S.brk,sound:S.sound,buzz:S.buzz}))}catch(e){}};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const len=a=>Math.sqrt(dot(a,a));
+const sc=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const unit=a=>sc(a,1/(len(a)||1));
+const now=()=>performance.now()/1000;
+const fmt=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+
+let mode='idle',src=null,G=null,F=null,gLP=null,lastT=0,got=false,cal=null;
+let ema=0,shown=0,lastFire={t:-99,type:null},wake=null,demoTimer=null,actx=null,trip=null;
+let ev={type:null},wz={type:null,since:0,hit:false},cool=0;
+
+function newTrip(){trip={t0:mode==='idle'?0:now(),end:0,a:0,b:0,w:0,log:[]};renderCounts();renderLog();$('trip').textContent='0:00'}
+function resetCal(){cal={t:0,sum:[0,0,0],ft:0,fw:[0,0,0]};gLP=null;lastT=0;G=null;F=null}
+function renderCounts(){$('nA').textContent=trip.a;$('nB').textContent=trip.b;$('nW').textContent=trip.w}
+function renderLog(){
+  const L=$('log');L.textContent='';
+  if(!trip.log.length){const li=document.createElement('li');li.textContent='No hard events yet.';L.appendChild(li);return}
+  for(const r of trip.log){
+    const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('span');
+    a.className=r.type;a.textContent=(r.type==='a'?'Hard start':'Hard stop')+' · '+fmt(r.at);
+    b.textContent=r.pk.toFixed(2)+' g';li.append(a,b);L.appendChild(li);
+  }
+}
+let curW='',curS='';
+function setText(w,s){if(w!==curW){$('word').textContent=w;curW=w}if(s!==curS){$('sub').textContent=s;curS=s}}
+function prog(p){const el=$('prog');if(p<0){el.hidden=true;return}el.hidden=false;$('progI').style.width=Math.min(100,p*100)+'%'}
+function note(t){$('note').textContent=t}
+
+function initAudio(){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();if(actx.resume)actx.resume()}catch(e){}}
+function tone(f,d,delay=0){
+  if(!actx||!S.sound)return;
+  try{const o=actx.createOscillator(),gn=actx.createGain(),t0=actx.currentTime+delay;
+    o.type='sine';o.frequency.value=f;gn.gain.setValueAtTime(.0001,t0);gn.gain.exponentialRampToValueAtTime(.4,t0+.01);gn.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    o.connect(gn);gn.connect(actx.destination);o.start(t0);o.stop(t0+d+.03)}catch(e){}
+}
+async function keepAwake(){try{if(navigator.wakeLock)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode!=='idle')keepAwake()});
+
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
+  got=true;
+  const t=now(),dt=lastT?Math.min(.1,t-lastT):.016;lastT=t;
+  const aig=[a.x,a.y,a.z];
+  if(!gLP)gLP=aig.slice();else{const k=Math.min(1,dt/1.5);for(let i=0;i<3;i++)gLP[i]+=(aig[i]-gLP[i])*k}
+  const l=e.acceleration;
+  const lin=(l&&l.x!=null)?[l.x,l.y,l.z]:sub(aig,gLP);
+  if(mode==='down'){
+    if(len(lin)>0.6){cal.t=0;cal.sum=[0,0,0];setText('Hold still','Car stopped, phone in its mount');prog(0);return}
+    for(let i=0;i<3;i++)cal.sum[i]+=aig[i];
+    cal.t+=dt;prog(cal.t/2);
+    if(cal.t>=2){G=unit(cal.sum);mode='fwd';setText('Pull away','Drive off straight at a normal pace');prog(0)}
+    return;
+  }
+  const h=sub(lin,sc(G,dot(lin,G)));
+  if(mode==='fwd'){
+    if(len(h)>0.7){for(let i=0;i<3;i++)cal.fw[i]+=h[i]*dt;cal.ft+=dt;prog(cal.ft/1.5)}
+    if(cal.ft>=1.5){F=unit(cal.fw);S.flip=false;mode='run';prog(-1);tone(880,.1)}
+    return;
+  }
+  if(mode==='run'){let g=dot(h,F)/G0;if(S.flip)g=-g;feed(g,dt,t)}
+}
+
+function feed(g,dt,t){
+  ema+=(g-ema)*(1-Math.exp(-dt/.25));
+  const v=ema;
+  const hard=v>=S.acc?'a':v<=-S.brk?'b':null;
+  const warn=v>=S.acc*.7?'a':v<=-S.brk*.7?'b':null;
+  if(hard){
+    if(ev.type!==hard)ev={type:hard,since:t,peak:0,fired:false,rec:null};
+    ev.peak=Math.max(ev.peak,Math.abs(v));
+    if(!ev.fired&&t-ev.since>=.3&&t>=cool){ev.fired=true;cool=t+2;ev.rec=fire(hard,ev.peak,t)}
+    if(ev.rec&&ev.peak>ev.rec.pk){ev.rec.pk=ev.peak;renderLog()}
+  }else ev={type:null};
+  if(warn!==wz.type){
+    if(wz.type&&!wz.hit&&t-wz.since>=.5){trip.w++;renderCounts();tone(520,.07)}
+    wz={type:warn,since:t,hit:false};
+  }
+  if(ev.fired&&ev.type===wz.type)wz.hit=true;
+}
+
+function fire(type,pk,t){
+  const rec={type,pk,at:t-trip.t0};
+  if(type==='a')trip.a++;else trip.b++;
+  trip.log.unshift(rec);lastFire={t,type};
+  renderCounts();renderLog();
+  if(type==='a'){tone(660,.12);tone(990,.2,.14)}else{tone(440,.14);tone(300,.28,.16)}
+  if(S.buzz&&navigator.vibrate)try{navigator.vibrate([180,80,180])}catch(e){}
+  return rec;
+}
+
+const WORDS={ok:['Smooth','Steady pedal'],wa:['Easy on the gas','Ease off a little'],wb:['Brake earlier','Ease into the stop'],ha:['Hard start','Gentler on the gas'],hb:['Hard stop','Leave more room ahead']};
+function drawBar(v){
+  const c=Math.max(-RANGE,Math.min(RANGE,v)),h=Math.abs(c)/RANGE*50,b=$('bar');
+  b.style.top=(c>=0?50-h:50)+'%';b.style.height=h+'%';
+  b.style.background=(c>=S.acc||c<=-S.brk)?'var(--stop)':(c>=S.acc*.7||c<=-S.brk*.7)?'var(--warn)':'var(--go)';
+}
+function placeZones(){$('zA').style.height=(50-S.acc/RANGE*50)+'%';$('zB').style.height=(50-S.brk/RANGE*50)+'%'}
+function frame(){
+  const t=now();
+  if(mode==='run'){
+    shown+=(ema-shown)*.35;
+    $('gval').textContent=(shown<-.005?'−':'')+Math.abs(shown).toFixed(2);
+    drawBar(shown);
+    let lv='ok',k='ok';
+    if(t-lastFire.t<1.6){lv='hard';k='h'+lastFire.type}
+    else if(ema>=S.acc*.7){lv='warn';k='wa'}
+    else if(ema<=-S.brk*.7){lv='warn';k='wb'}
+    document.body.dataset.l=lv;setText(WORDS[k][0],WORDS[k][1]);
+  }
+  if(mode!=='idle'&&trip.t0)$('trip').textContent=fmt(t-trip.t0);
+  requestAnimationFrame(frame);
+}
+
+async function startSensor(){
+  initAudio();
+  if(typeof DeviceMotionEvent==='undefined'){note('This browser has no motion sensors. Try Demo.');return}
+  if(typeof DeviceMotionEvent.requestPermission==='function'){
+    try{const r=await DeviceMotionEvent.requestPermission();
+      if(r!=='granted'){note('Motion access denied. iPhone: Settings › Apps › Safari › Motion & Orientation Access.');return}}
+    catch(e){note('Motion access is blocked on this page. Open the installed app instead, or try Demo.');return}
+  }
+  src='sensor';resetCal();got=false;mode='down';ema=shown=0;
+  window.addEventListener('devicemotion',onMotion);
+  newTrip();trip.t0=now();running(true);
+  setText('Hold still','Car stopped, phone in its mount');prog(0);note('');
+  setTimeout(()=>{if(src==='sensor'&&!got)note('No sensor data. Previews block motion sensors; open the app from your own site, or try Demo.')},2000);
+}
+function startDemo(){
+  initAudio();src='demo';mode='run';ema=shown=0;newTrip();trip.t0=now();running(true);$('demoChip').hidden=false;
+  note('Demo: a simulated drive with a few hard starts and stops.');
+  const P=[[1.5,.05,1.5],[.6,.42,1],[1.2,.05,1.5],[1,-.28,1],[1,0,1.5],[.5,-.55,1.2],[1.2,0,1.5],[1,.25,1.2],[1,.03,1.5],[1.5,-.18,1.2],[1,0,2]];
+  let i=0,from=0,st=now();
+  demoTimer=setInterval(()=>{
+    const t=now();let [d,to,hold]=P[i],e=t-st;
+    if(e>d+hold){from=to;i=(i+1)%P.length;st=t;e=0;[d,to,hold]=P[i]}
+    const p=Math.min(1,e/d),s=p<.5?2*p*p:1-((-2*p+2)**2)/2;
+    feed(from+(to-from)*s+(Math.random()-.5)*.03,.05,t);
+  },50);
+}
+function stop(){
+  window.removeEventListener('devicemotion',onMotion);
+  if(demoTimer){clearInterval(demoTimer);demoTimer=null}
+  if(wake){try{wake.release()}catch(e){}wake=null}
+  mode='idle';src=null;running(false);prog(-1);$('demoChip').hidden=true;
+  document.body.dataset.l='';drawBar(0);$('gval').textContent='0.00';
+  const n=trip.a+trip.b;
+  setText('Trip done',n?n+' hard event'+(n>1?'s':'')+', '+trip.w+' close call'+(trip.w===1?'':'s'):'No hard events. Smooth driving.');
+}
+function running(on){$('start').textContent=on?'Stop':'Start';$('start').classList.toggle('on',on);$('demo').disabled=on;if(on)keepAwake()}
+
+$('start').onclick=()=>{mode==='idle'?startSensor():stop()};
+$('demo').onclick=()=>{if(mode==='idle')startDemo()};
+$('gear').onclick=()=>{$('sheet').hidden=false};
+$('close').onclick=()=>{$('sheet').hidden=true};
+$('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').hidden=true};
+const lab=v=>v.toFixed(2)+' g · '+(v*MPHS).toFixed(1)+' mph per sec';
+function bindSlider(id,out,key){const s=$(id);s.value=S[key];$(out).textContent=lab(S[key]);
+  s.oninput=()=>{S[key]=+s.value;$(out).textContent=lab(S[key]);placeZones();save()}}
+bindSlider('sA','oA','acc');bindSlider('sB','oB','brk');
+$('cS').checked=S.sound;$('cS').onchange=e=>{S.sound=e.target.checked;save()};
+$('cV').checked=S.buzz;$('cV').onchange=e=>{S.buzz=e.target.checked;save()};
+$('flip').onclick=()=>{S.flip=!S.flip;note(S.flip?'Direction flipped.':'Direction restored.')};
+$('recal').onclick=()=>{if(src==='sensor'){resetCal();mode='down';setText('Hold still','Car stopped, phone in its mount');prog(0);$('sheet').hidden=true}else note('Recalibrate works during a real trip.')};
+$('reset').onclick=()=>{const m=mode;newTrip();if(m!=='idle')trip.t0=now()};
+
+newTrip();placeZones();requestAnimationFrame(frame);
+const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
+if(!standalone)note('Tip: add to Home Screen for full-screen, offline use.');
+try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+}
+</script>
+</body>
+</html>
