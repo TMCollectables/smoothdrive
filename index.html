@@ -50,7 +50,7 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
-      SmoothDrive <span class="ver">V1.0</span> <span id="demoChip" class="chip" hidden>Demo</span>
+      SmoothDrive <span class="ver">V1.0.1</span> <span id="demoChip" class="chip" hidden>Demo</span>
     </div>
     <div id="trip" class="trip">0:00</div>
     <button id="gear" class="icon" aria-label="Settings and trip log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -154,6 +154,7 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
   <p>SmoothDrive reads your phone's motion sensor to feel hard starts and stops. Nothing leaves your phone.</p>
   <button id="allow" class="primary">Allow motion sensor</button>
   <p id="gateHelp" class="help"></p>
+  <p id="gateDiag" style="font-size:13px"></p>
   <button id="gateDemo" class="link">Try the demo instead</button>
 </div>
 <div id="sheet" class="sheet" hidden>
@@ -311,13 +312,13 @@ function frame(){
 async function startSensor(){
   initAudio();
   if(typeof DeviceMotionEvent==='undefined'){note('This browser has no motion sensors. Try Demo.');return}
-  if(typeof DeviceMotionEvent.requestPermission==='function'){
+  if(typeof DeviceMotionEvent.requestPermission==='function'&&isIOS&&!sensorOK){
     try{const r=await DeviceMotionEvent.requestPermission();
       if(r!=='granted'){note('Motion access denied. iPhone: Settings › Apps › Safari › Motion & Orientation Access.');return}}
     catch(e){note('Motion access is blocked on this page. Open the installed app instead, or try Demo.');return}
   }
   src='sensor';resetCal();got=false;mode='down';ema=shown=0;
-  window.addEventListener('devicemotion',onMotion);
+  motionOn=true;
   newTrip();trip.t0=now();running(true);
   setText('Hold still','Car stopped, phone in its mount');prog(0);note('');
   setTimeout(()=>{if(src==='sensor'&&!got)note('No sensor data. Previews block motion sensors; open the app from your own site, or try Demo.')},2000);
@@ -335,7 +336,7 @@ function startDemo(){
   },50);
 }
 function stop(){
-  window.removeEventListener('devicemotion',onMotion);
+  motionOn=false;
   if(demoTimer){clearInterval(demoTimer);demoTimer=null}
   if(wake){try{wake.release()}catch(e){}wake=null}
   mode='idle';src=null;running(false);prog(-1);$('demoChip').hidden=true;
@@ -364,25 +365,44 @@ $('flip').onclick=()=>{S.flip=!S.flip;note(S.flip?'Direction flipped.':'Directio
 $('recal').onclick=()=>{if(src==='sensor'){resetCal();mode='down';setText('Hold still','Car stopped, phone in its mount');prog(0);$('sheet').hidden=true}else note('Recalibrate works during a real trip.')};
 $('reset').onclick=()=>{const m=mode;newTrip();if(m!=='idle')trip.t0=now()};
 
-let sensorOK=false;
-const probe=e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null){sensorOK=true;$('gate').hidden=true;window.removeEventListener('devicemotion',probe)}};
+let sensorOK=false,motionOn=false,dmCount=0,genState='not tried',permState='unknown',gen=null;
 const hasMotion=typeof DeviceMotionEvent!=='undefined';
 const needsAsk=hasMotion&&typeof DeviceMotionEvent.requestPermission==='function';
 const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const HELP_IOS='Blocked. Open iPhone Settings › Apps › Safari › Advanced › Website Data, delete tmcollectables.github.io, then reopen SmoothDrive.';
-const HELP_AND='No sensor data. In Chrome tap ⋮ › Settings › Site settings › Motion sensors › Allow, then tap the button again.';
-function waitForSensor(ms){return new Promise(r=>{const t0=Date.now();const tick=()=>{if(sensorOK||Date.now()-t0>ms)r(sensorOK);else setTimeout(tick,100)};tick()})}
-if(hasMotion){
-  window.addEventListener('devicemotion',probe);
-  setTimeout(()=>{if(!sensorOK)$('gate').hidden=false},1200);
+const HELP_AND='No sensor data. In Chrome open tmcollectables.github.io/smoothdrive, tap the icon left of the address › Permissions › Motion sensors › Allow. Then reopen the app.';
+function hub(e){
+  const a=e.accelerationIncludingGravity;
+  if(a&&a.x!=null&&!sensorOK){sensorOK=true;$('gate').hidden=true}
+  if(motionOn)onMotion(e);
 }
+window.addEventListener('devicemotion',e=>{dmCount++;if(!gen||genState!=='working')hub(e)});
+function startGeneric(){
+  if(gen||!('Accelerometer' in window)){if(!gen)genState='not available';return}
+  try{
+    const acc=new Accelerometer({frequency:60});
+    const lin=('LinearAccelerationSensor' in window)?new LinearAccelerationSensor({frequency:60}):null;
+    acc.onreading=()=>{genState='working';if(dmCount>5)return;
+      hub({accelerationIncludingGravity:{x:acc.x,y:acc.y,z:acc.z},acceleration:(lin&&lin.x!=null)?{x:lin.x,y:lin.y,z:lin.z}:null})};
+    acc.onerror=ev=>{genState='error: '+(ev.error&&ev.error.name||'unknown')};
+    if(lin)lin.onerror=()=>{};
+    acc.start();if(lin)lin.start();gen=acc;genState='starting';
+  }catch(err){genState='error: '+err.name}
+}
+async function checkPerm(){try{const r=await navigator.permissions.query({name:'accelerometer'});permState=r.state}catch(e){permState='n/a'}}
+function showDiag(){$('gateDiag').textContent='Permission: '+permState+' · motion events: '+dmCount+' · sensor API: '+genState}
+function waitForSensor(ms){return new Promise(r=>{const t0=Date.now();const tick=()=>{if(sensorOK||Date.now()-t0>ms)r(sensorOK);else setTimeout(tick,100)};tick()})}
+setTimeout(()=>{if(!sensorOK)startGeneric()},800);
+setTimeout(async()=>{if(!sensorOK){await checkPerm();$('gate').hidden=false;showDiag()}},1500);
 $('allow').onclick=async()=>{
   initAudio();$('gateHelp').textContent='';
   if(needsAsk){
-    try{const r=await DeviceMotionEvent.requestPermission();if(r!=='granted'){$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;return}}
-    catch(e){$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;return}
+    let r='error';try{r=await DeviceMotionEvent.requestPermission()}catch(e){}
+    if(isIOS&&r!=='granted'){$('gateHelp').textContent=HELP_IOS;return}
   }
-  if(!await waitForSensor(2500))$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;
+  startGeneric();
+  const ok=await waitForSensor(2500);await checkPerm();showDiag();
+  if(!ok)$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;
 };
 $('gateDemo').onclick=()=>{$('gate').hidden=true;startDemo()};
 newTrip();placeZones();requestAnimationFrame(frame);
