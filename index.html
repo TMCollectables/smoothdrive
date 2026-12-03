@@ -66,6 +66,7 @@ body[data-l=hard] .word{color:var(--stop)}
 .prog[hidden]{display:none}
 .prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
 .g{margin-top:14px;font-weight:700;font-size:clamp(48px,15vw,104px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pk{color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums;margin-top:4px}
 .g small{font-size:.32em;color:var(--dim);margin-left:6px;font-weight:600}
 .meter{display:flex;flex-direction:column;align-items:center;gap:6px}
 .ml{font-size:13px;color:var(--dim)}
@@ -81,6 +82,7 @@ body[data-l=hard] .word{color:var(--stop)}
       <div id="sub" class="sub">Mount the phone, then tap Start while the car is stopped</div>
       <div id="prog" class="prog" hidden><i id="progI"></i></div>
       <div class="g"><span id="gval">0.00</span><small>g</small></div>
+      <div id="pk" class="pk">Peak +0.00 / −0.00 g</div>
     </div>
     <div class="meter" aria-hidden="true">
       <span class="ml">Gas</span>
@@ -127,6 +129,8 @@ body[data-l=hard] .word{color:var(--stop)}
 input[type=range]{width:100%;height:44px;accent-color:var(--ink)}
 .tog{display:flex;align-items:center;justify-content:space-between;min-height:44px}
 input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+.seg button{padding:0 6px}.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .log{list-style:none;padding:0;margin:0}
 .log li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
@@ -138,6 +142,8 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
     <h2>Settings</h2>
     <div class="row"><div class="sl"><label for="sA">Hard start at</label><output id="oA"></output></div><input id="sA" type="range" min="0.15" max="0.50" step="0.01"></div>
     <div class="row"><div class="sl"><label for="sB">Hard stop at</label><output id="oB"></output></div><input id="sB" type="range" min="0.15" max="0.60" step="0.01"></div>
+    <div class="row"><div class="sl"><span>Presets</span></div><div class="seg" id="pre"><button data-a=".20" data-b=".25">Coach</button><button data-a=".30" data-b=".35">Standard</button><button data-a=".40" data-b=".45">Strict</button></div></div>
+    <div class="row"><div class="sl"><span>Response</span><output id="oR"></output></div><div class="seg" id="resp"><button data-r="precise">Precise</button><button data-r="normal">Normal</button><button data-r="smooth">Smooth</button></div></div>
     <div class="row tog"><label for="cS">Beep on events</label><input id="cS" type="checkbox"></div>
     <div class="row tog"><label for="cV">Vibrate (Android)</label><input id="cV" type="checkbox"></div>
     <div class="btns">
@@ -145,6 +151,8 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
       <button id="recal">Recalibrate</button>
       <button id="reset">New trip</button>
     </div>
+    <h3>Live sensor</h3>
+    <ul class="log"><li><span>Sample rate</span><span id="dR">–</span></li><li><span>Forward g (raw)</span><span id="dF">–</span></li><li><span>Sideways g</span><span id="dS">–</span></li></ul>
     <h3>This trip</h3>
     <ul id="log" class="log"></ul>
     <p class="priv">No network, no location, no accounts. Everything stays on this phone.</p>
@@ -156,14 +164,17 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
 {
 const $=id=>document.getElementById(id);
 const RANGE=0.6,G0=9.80665,MPHS=21.937;
-const S={acc:0.30,brk:0.35,sound:true,buzz:true,flip:false};
+const S={acc:0.30,brk:0.35,sound:true,buzz:true,flip:false,resp:'precise'};
+const RESP={precise:{tau:.06,hold:.12},normal:{tau:.15,hold:.25},smooth:{tau:.3,hold:.4}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('smoothdrive')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('smoothdrive',JSON.stringify({acc:S.acc,brk:S.brk,sound:S.sound,buzz:S.buzz}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('smoothdrive',JSON.stringify({acc:S.acc,brk:S.brk,sound:S.sound,buzz:S.buzz,resp:S.resp}))}catch(e){}};
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const len=a=>Math.sqrt(dot(a,a));
 const sc=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 const unit=a=>sc(a,1/(len(a)||1));
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const D={rate:0,n:0,t0:0,raw:0,side:0};
 const now=()=>performance.now()/1000;
 const fmt=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
 
@@ -171,7 +182,7 @@ let mode='idle',src=null,G=null,F=null,gLP=null,lastT=0,got=false,cal=null;
 let ema=0,shown=0,lastFire={t:-99,type:null},wake=null,demoTimer=null,actx=null,trip=null;
 let ev={type:null},wz={type:null,since:0,hit:false},cool=0;
 
-function newTrip(){trip={t0:mode==='idle'?0:now(),end:0,a:0,b:0,w:0,log:[]};renderCounts();renderLog();$('trip').textContent='0:00'}
+function newTrip(){trip={t0:mode==='idle'?0:now(),end:0,a:0,b:0,w:0,log:[],pa:0,pb:0};renderCounts();renderLog();$('trip').textContent='0:00'}
 function resetCal(){cal={t:0,sum:[0,0,0],ft:0,fw:[0,0,0]};gLP=null;lastT=0;G=null;F=null}
 function renderCounts(){$('nA').textContent=trip.a;$('nB').textContent=trip.b;$('nW').textContent=trip.w}
 function renderLog(){
@@ -201,6 +212,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function onMotion(e){
   const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;
   got=true;
+  {const tt=now();D.n++;if(tt-D.t0>=1){D.rate=Math.round(D.n/(tt-D.t0));D.n=0;D.t0=tt}}
   const t=now(),dt=lastT?Math.min(.1,t-lastT):.016;lastT=t;
   const aig=[a.x,a.y,a.z];
   if(!gLP)gLP=aig.slice();else{const k=Math.min(1,dt/1.5);for(let i=0;i<3;i++)gLP[i]+=(aig[i]-gLP[i])*k}
@@ -219,18 +231,20 @@ function onMotion(e){
     if(cal.ft>=1.5){F=unit(cal.fw);S.flip=false;mode='run';prog(-1);tone(880,.1)}
     return;
   }
-  if(mode==='run'){let g=dot(h,F)/G0;if(S.flip)g=-g;feed(g,dt,t)}
+  if(mode==='run'){let g=dot(h,F)/G0;if(S.flip)g=-g;D.side=dot(h,cross(G,F))/G0;feed(g,dt,t)}
 }
 
 function feed(g,dt,t){
-  ema+=(g-ema)*(1-Math.exp(-dt/.25));
+  const rp=RESP[S.resp]||RESP.precise;
+  D.raw=g;if(g>trip.pa)trip.pa=g;if(g<trip.pb)trip.pb=g;
+  ema+=(g-ema)*(1-Math.exp(-dt/rp.tau));
   const v=ema;
   const hard=v>=S.acc?'a':v<=-S.brk?'b':null;
   const warn=v>=S.acc*.7?'a':v<=-S.brk*.7?'b':null;
   if(hard){
     if(ev.type!==hard)ev={type:hard,since:t,peak:0,fired:false,rec:null};
     ev.peak=Math.max(ev.peak,Math.abs(v));
-    if(!ev.fired&&t-ev.since>=.3&&t>=cool){ev.fired=true;cool=t+2;ev.rec=fire(hard,ev.peak,t)}
+    if(!ev.fired&&t-ev.since>=rp.hold&&t>=cool){ev.fired=true;cool=t+2;ev.rec=fire(hard,ev.peak,t)}
     if(ev.rec&&ev.peak>ev.rec.pk){ev.rec.pk=ev.peak;renderLog()}
   }else ev={type:null};
   if(warn!==wz.type){
@@ -260,7 +274,9 @@ function placeZones(){$('zA').style.height=(50-S.acc/RANGE*50)+'%';$('zB').style
 function frame(){
   const t=now();
   if(mode==='run'){
-    shown+=(ema-shown)*.35;
+    shown+=(ema-shown)*.7;
+    $('pk').textContent='Peak +'+trip.pa.toFixed(2)+' / −'+Math.abs(trip.pb).toFixed(2)+' g';
+    if(!$('sheet').hidden){$('dR').textContent=D.rate+' /s';$('dF').textContent=D.raw.toFixed(2)+' g';$('dS').textContent=D.side.toFixed(2)+' g'}
     $('gval').textContent=(shown<-.005?'−':'')+Math.abs(shown).toFixed(2);
     drawBar(shown);
     let lv='ok',k='ok';
@@ -319,6 +335,10 @@ const lab=v=>v.toFixed(2)+' g · '+(v*MPHS).toFixed(1)+' mph per sec';
 function bindSlider(id,out,key){const s=$(id);s.value=S[key];$(out).textContent=lab(S[key]);
   s.oninput=()=>{S[key]=+s.value;$(out).textContent=lab(S[key]);placeZones();save()}}
 bindSlider('sA','oA','acc');bindSlider('sB','oB','brk');
+const RL={precise:'Reacts instantly',normal:'Filters bumps',smooth:'Ignores short jolts'};
+function markResp(){for(const b of $('resp').children)b.classList.toggle('on',b.dataset.r===S.resp);$('oR').textContent=RL[S.resp]||''}
+$('resp').onclick=e=>{const r=e.target.dataset&&e.target.dataset.r;if(r){S.resp=r;markResp();save()}};markResp();
+$('pre').onclick=e=>{const d=e.target.dataset;if(!d||!d.a)return;S.acc=+d.a;S.brk=+d.b;$('sA').value=S.acc;$('sB').value=S.brk;$('oA').textContent=lab(S.acc);$('oB').textContent=lab(S.brk);placeZones();save()};
 $('cS').checked=S.sound;$('cS').onchange=e=>{S.sound=e.target.checked;save()};
 $('cV').checked=S.buzz;$('cV').onchange=e=>{S.buzz=e.target.checked;save()};
 $('flip').onclick=()=>{S.flip=!S.flip;note(S.flip?'Direction flipped.':'Direction restored.')};
