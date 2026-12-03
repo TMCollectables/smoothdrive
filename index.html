@@ -137,6 +137,24 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
 .log .a{color:var(--warn)}.log .b{color:var(--stop)}
 .priv{color:var(--dim);font-size:14px;margin:16px 0 0}
 </style>
+<style>
+.gate{position:fixed;inset:0;z-index:6;background:var(--bg);display:flex;flex-direction:column;justify-content:center;gap:16px;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+.gate[hidden]{display:none}
+.gate h2{font-size:clamp(32px,9vw,48px);line-height:1.05;margin:0;text-wrap:balance}
+.gate p{color:var(--dim);font-size:17px;margin:0;max-width:34ch}
+.gate .primary{width:100%;max-width:420px;font-size:20px;min-height:64px}
+.gate .link{background:none;border:0;color:var(--dim);text-decoration:underline;align-self:flex-start;padding:0}
+.gate .help{color:var(--warn)}
+.gate svg{width:72px;height:72px}
+</style>
+<div id="gate" class="gate" hidden role="dialog" aria-label="Turn on motion sensor">
+  <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
+  <h2>Turn on the motion sensor</h2>
+  <p>SmoothDrive reads your phone's motion sensor to feel hard starts and stops. Nothing leaves your phone.</p>
+  <button id="allow" class="primary">Allow motion sensor</button>
+  <p id="gateHelp" class="help"></p>
+  <button id="gateDemo" class="link">Try the demo instead</button>
+</div>
 <div id="sheet" class="sheet" hidden>
   <div class="panel" role="dialog" aria-label="Settings">
     <h2>Settings</h2>
@@ -345,6 +363,27 @@ $('flip').onclick=()=>{S.flip=!S.flip;note(S.flip?'Direction flipped.':'Directio
 $('recal').onclick=()=>{if(src==='sensor'){resetCal();mode='down';setText('Hold still','Car stopped, phone in its mount');prog(0);$('sheet').hidden=true}else note('Recalibrate works during a real trip.')};
 $('reset').onclick=()=>{const m=mode;newTrip();if(m!=='idle')trip.t0=now()};
 
+let sensorOK=false;
+const probe=e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null){sensorOK=true;$('gate').hidden=true;window.removeEventListener('devicemotion',probe)}};
+const hasMotion=typeof DeviceMotionEvent!=='undefined';
+const needsAsk=hasMotion&&typeof DeviceMotionEvent.requestPermission==='function';
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const HELP_IOS='Blocked. Open iPhone Settings › Apps › Safari › Advanced › Website Data, delete tmcollectables.github.io, then reopen SmoothDrive.';
+const HELP_AND='No sensor data. In Chrome tap ⋮ › Settings › Site settings › Motion sensors › Allow, then tap the button again.';
+function waitForSensor(ms){return new Promise(r=>{const t0=Date.now();const tick=()=>{if(sensorOK||Date.now()-t0>ms)r(sensorOK);else setTimeout(tick,100)};tick()})}
+if(hasMotion){
+  window.addEventListener('devicemotion',probe);
+  setTimeout(()=>{if(!sensorOK)$('gate').hidden=false},1200);
+}
+$('allow').onclick=async()=>{
+  initAudio();$('gateHelp').textContent='';
+  if(needsAsk){
+    try{const r=await DeviceMotionEvent.requestPermission();if(r!=='granted'){$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;return}}
+    catch(e){$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;return}
+  }
+  if(!await waitForSensor(2500))$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;
+};
+$('gateDemo').onclick=()=>{$('gate').hidden=true;startDemo()};
 newTrip();placeZones();requestAnimationFrame(frame);
 const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
 if(!standalone)note('Tip: add to Home Screen for full-screen, offline use.');
