@@ -50,7 +50,7 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
-      SmoothDrive <span class="ver">V1.0.2</span> <span id="demoChip" class="chip" hidden>Demo</span>
+      SmoothDrive <span class="ver">V1.1</span> <span id="demoChip" class="chip" hidden>Demo</span>
     </div>
     <div id="trip" class="trip">0:00</div>
     <button id="gear" class="icon" aria-label="Settings and trip log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -59,14 +59,18 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
 <style>
 .cluster{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:16px;min-height:340px}
 .readout{display:flex;flex-direction:column;justify-content:center;gap:6px}
-.word{font-weight:800;font-size:clamp(40px,11vw,72px);line-height:1;letter-spacing:-.01em;text-wrap:balance;transition:color .2s}
+.word{font-weight:800;font-size:clamp(32px,9vw,56px);line-height:1;letter-spacing:-.01em;text-wrap:balance;transition:color .2s}
 body[data-l=warn] .word{color:var(--warn)}
 body[data-l=hard] .word{color:var(--stop)}
 .sub{color:var(--dim);font-size:17px;max-width:26ch}
 .prog{height:8px;max-width:260px;margin-top:6px;background:var(--line);border-radius:4px;overflow:hidden}
 .prog[hidden]{display:none}
 .prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
-.g{margin-top:14px;font-weight:700;font-size:clamp(48px,15vw,104px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g{margin-top:6px;font-weight:700;font-size:clamp(28px,8vw,44px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cupwrap{position:relative;width:min(100%,300px);aspect-ratio:240/280;margin-top:8px}
+.cupwrap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cuppct{position:absolute;left:0;right:0;top:48%;text-align:center;font-weight:800;font-size:clamp(26px,8vw,40px);color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}
+.cuppct small{font-size:.45em;font-weight:600}
 .pk{color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums;margin-top:4px}
 .g small{font-size:.32em;color:var(--dim);margin-left:6px;font-weight:600}
 .meter{display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -82,6 +86,15 @@ body[data-l=hard] .word{color:var(--stop)}
       <div id="word" class="word">Ready</div>
       <div id="sub" class="sub">Mount the phone, then tap Start while the car is stopped</div>
       <div id="prog" class="prog" hidden><i id="progI"></i></div>
+      <div class="cupwrap"><svg viewBox="0 0 240 280" aria-hidden="true">
+        <defs><clipPath id="glass"><path d="M30 20 L210 20 L190 258 Q189 270 177 270 L63 270 Q51 270 50 258 Z"/></clipPath>
+        <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6cc4ff"/><stop offset="1" stop-color="#1f6fd1"/></linearGradient></defs>
+        <path d="M30 20 L210 20 L190 258 Q189 270 177 270 L63 270 Q51 270 50 258 Z" fill="#1c1f22"/>
+        <g clip-path="url(#glass)"><path id="water" fill="url(#wg)"/><path id="foam" fill="none" stroke="#c9ecff" stroke-width="3" opacity=".85"/></g>
+        <path d="M30 20 L210 20 L190 258 Q189 270 177 270 L63 270 Q51 270 50 258 Z" fill="none" stroke="#9aa1a6" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M46 42 L62 236" stroke="#fff" opacity=".1" stroke-width="9" stroke-linecap="round"/>
+        <g id="drops" fill="#6cc4ff"></g></svg>
+        <div class="cuppct"><span id="cupPct">100</span><small>% full</small></div></div>
       <div class="g"><span id="gval">0.00</span><small>g</small></div>
       <div id="pk" class="pk">Peak +0.00 / −0.00 g</div>
     </div>
@@ -111,11 +124,35 @@ body[data-l=hard] .word{color:var(--stop)}
     <div><b id="nB">0</b><span>Hard stops</span></div>
     <div><b id="nW">0</b><span>Close calls</span></div>
   </section>
+<style>
+.me{display:grid;gap:12px}
+body.driving .me{display:none}
+body:not(.driving) .counts{display:none}
+.lvl{display:flex;justify-content:space-between;align-items:end;gap:10px}
+.lvl b{display:block;font-size:26px;line-height:1.1}
+.lvl .ml{display:block}
+.xpbar{height:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.xpbar i{display:block;height:100%;width:0;background:var(--go)}
+.stats3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats3 div{padding:10px 4px;text-align:center}
+.stats3 b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats3 span{font-size:13px;color:var(--dim)}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.bdg{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:center;font-size:13px;line-height:1.2}
+.bdg svg{width:34px;height:34px}
+.bdg.off{opacity:.38}
+</style>
   <section class="controls">
     <button id="start" class="primary">Start</button>
     <button id="demo">Demo</button>
   </section>
   <p id="note" class="note"></p>
+  <section class="me" id="me">
+    <div class="lvl"><div><span class="ml">Level</span><b id="lvName">Learner</b></div><span id="xpTxt" class="ml">0 / 120 XP</span></div>
+    <div class="xpbar"><i id="xpBar"></i></div>
+    <div class="stats3"><div><b id="stStreak">0</b><span>Smooth streak</span></div><div><b id="stBest">–</b><span>Best score</span></div><div><b id="stTrips">0</b><span>Trips</span></div></div>
+    <div class="badges" id="badges"></div>
+  </section>
 </main>
 
 <style>
@@ -157,12 +194,31 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
   <p id="gateDiag" style="font-size:13px"></p>
   <button id="gateDemo" class="link">Try the demo instead</button>
 </div>
+<style>
+.sum{justify-content:flex-start;overflow:auto;padding-top:max(40px,env(safe-area-inset-top))}
+.stars{display:flex;gap:10px}.stars svg{width:clamp(56px,17vw,84px);height:auto}
+.big{font-weight:800;font-size:clamp(64px,22vw,112px);line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:.3em;color:var(--dim);font-weight:600}
+.sum .newb{display:flex;flex-wrap:wrap;gap:8px}
+.sum .newb .bdg{min-width:110px}
+.sum p.st{color:var(--go)}
+</style>
+<div id="sum" class="gate sum" hidden role="dialog" aria-label="Trip summary">
+  <div id="sumStars" class="stars"></div>
+  <h2 id="sumTitle">Smooth trip</h2>
+  <div class="big"><span id="sumScore">100</span><small> / 100</small></div>
+  <p id="sumLine"></p>
+  <p id="sumStreak" class="st"></p>
+  <div id="sumBadges" class="newb"></div>
+  <p id="sumNote"></p>
+  <button id="sumDone" class="primary">Done</button>
+</div>
 <div id="sheet" class="sheet" hidden>
   <div class="panel" role="dialog" aria-label="Settings">
     <h2>Settings</h2>
     <div class="row"><div class="sl"><label for="sA">Hard start at</label><output id="oA"></output></div><input id="sA" type="range" min="0.15" max="0.50" step="0.01"></div>
     <div class="row"><div class="sl"><label for="sB">Hard stop at</label><output id="oB"></output></div><input id="sB" type="range" min="0.15" max="0.60" step="0.01"></div>
-    <div class="row"><div class="sl"><span>Presets</span></div><div class="seg" id="pre"><button data-a=".20" data-b=".25">Coach</button><button data-a=".30" data-b=".35">Standard</button><button data-a=".40" data-b=".45">Strict</button></div></div>
+    <div class="row"><div class="sl"><span>Presets</span></div><div class="seg" id="pre"><button data-a=".20" data-b=".25">Coach</button><button data-a=".30" data-b=".35">Standard</button><button data-a=".40" data-b=".45">Relaxed</button></div></div>
     <div class="row"><div class="sl"><span>Response</span><output id="oR"></output></div><div class="seg" id="resp"><button data-r="raw">Raw</button><button data-r="precise">Precise</button><button data-r="normal">Normal</button><button data-r="smooth">Smooth</button></div></div>
     <div class="row tog"><label for="cS">Beep on events</label><input id="cS" type="checkbox"></div>
     <div class="row tog"><label for="cV">Vibrate (Android)</label><input id="cV" type="checkbox"></div>
@@ -184,7 +240,7 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
 {
 const $=id=>document.getElementById(id);
 const RANGE=0.6,G0=9.80665,MPHS=21.937;
-const S={acc:0.30,brk:0.35,sound:true,buzz:true,flip:false,resp:'raw'};
+const S={acc:0.20,brk:0.25,sound:true,buzz:true,flip:false,resp:'raw'};
 const RESP={raw:{tau:.001,hold:.05},precise:{tau:.03,hold:.1},normal:{tau:.12,hold:.2},smooth:{tau:.3,hold:.4}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('smoothdrive')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('smoothdrive',JSON.stringify({acc:S.acc,brk:S.brk,sound:S.sound,buzz:S.buzz,resp:S.resp}))}catch(e){}};
@@ -201,8 +257,50 @@ const fmt=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floo
 let mode='idle',src=null,G=null,F=null,gLP=null,lastT=0,got=false,cal=null;
 let ema=0,shown=0,lastFire={t:-99,type:null},wake=null,demoTimer=null,actx=null,trip=null;
 let ev={type:null},wz={type:null,since:0,hit:false},cool=0;
+let cup=100,amp=0,phase=0,drops=[];
+const LEVELS=[[0,'Learner'],[120,'Steady'],[400,'Smooth'],[900,'Pro'],[2000,'Legend']];
+const BADGES=[
+ ['first','First drive','Finish a trip',P=>P.trips>=1],
+ ['full','Full cup','No spills at all',(P,T)=>T&&T.cup>=100],
+ ['feather','Feather foot','10 trips, no hard stops',P=>P.noB>=10],
+ ['easy','Easy starter','10 trips, no hard starts',P=>P.noA>=10],
+ ['s5','Streak of 5','5 smooth trips in a row',P=>P.streak>=5],
+ ['s10','Streak of 10','10 smooth trips in a row',P=>P.streak>=10],
+ ['night','Night driver','3 stars after 7 pm',(P,T)=>T&&T.stars===3&&T.night],
+ ['long','Long haul','3 stars, 30+ minutes',(P,T)=>T&&T.stars===3&&T.mins>=30],
+ ['comeback','Comeback','3 stars after a rough trip',(P,T)=>T&&T.stars===3&&T.prev!=null&&T.prev<=1]];
+let P={xp:0,trips:0,streak:0,best:null,noA:0,noB:0,badges:{},last:null,hist:[]};
+try{Object.assign(P,JSON.parse(localStorage.getItem('smoothdrive-me')||'{}'))}catch(e){}
+const saveP=()=>{try{localStorage.setItem('smoothdrive-me',JSON.stringify(P))}catch(e){}};
+const starSVG=on=>'<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="'+(on?'#f2b134':'#2c3034')+'"/></svg>';
+const badgeSVG=on=>'<svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="'+(on?'#34c27a':'#2c3034')+'"/><path d="M17 8l2.6 5.4 5.9.7-4.4 4.1 1.2 5.8L17 21l-5.3 3 1.2-5.8-4.4-4.1 5.9-.7z" fill="'+(on?'#f3f4f2':'#4a5056')+'"/></svg>';
+function levelOf(xp){let i=0;while(i+1<LEVELS.length&&xp>=LEVELS[i+1][0])i++;return i}
+function renderMe(){
+  const i=levelOf(P.xp),next=LEVELS[i+1];
+  $('lvName').textContent=LEVELS[i][1];
+  $('xpTxt').textContent=next?P.xp+' / '+next[0]+' XP':P.xp+' XP · top level';
+  $('xpBar').style.width=(next?Math.min(100,(P.xp-LEVELS[i][0])/(next[0]-LEVELS[i][0])*100):100)+'%';
+  $('stStreak').textContent=P.streak;$('stBest').textContent=P.best==null?'–':P.best;$('stTrips').textContent=P.trips;
+  $('badges').innerHTML=BADGES.map(b=>'<div class="bdg'+(P.badges[b[0]]?'':' off')+'">'+badgeSVG(!!P.badges[b[0]])+'<b>'+b[1]+'</b><span>'+b[2]+'</span></div>').join('');
+}
+function spill(n){if(n<=0)return;cup=Math.max(0,cup-n);amp=Math.min(22,amp+6+n*.6);
+  for(let k=0;k<Math.min(10,2+n/3);k++)drops.push({x:(Math.random()<.5?34:206)+(Math.random()-.5)*10,y:22,vx:(Math.random()-.5)*60,vy:-60-Math.random()*60,life:1.2});
+  $('cupPct').textContent=Math.round(cup)}
+let lastDraw=0;
+function drawCup(t){
+  const dt=lastDraw?Math.min(.05,t-lastDraw):.016;lastDraw=t;
+  amp*=Math.exp(-dt*1.6);phase+=dt*(4+amp*.2);
+  const y0=268-218*cup/100,tilt=Math.max(-.45,Math.min(.45,(mode==='run'?ema:0)*1.1));
+  let d='',f='';
+  for(let x=0;x<=240;x+=8){const y=y0-tilt*(x-120)+amp*Math.sin(x/24+phase);d+=(x?'L':'M')+x+' '+y.toFixed(1)+' ';}
+  f=d;d+='L240 280 L0 280 Z';
+  $('water').setAttribute('d',d);$('foam').setAttribute('d',f);
+  if(drops.length){let h='';drops=drops.filter(p=>(p.life-=dt)>0);
+    for(const p of drops){p.vy+=400*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;h+='<circle cx="'+p.x.toFixed(1)+'" cy="'+p.y.toFixed(1)+'" r="4"/>'}
+    $('drops').innerHTML=h}else if($('drops').innerHTML)$('drops').innerHTML='';
+}
 
-function newTrip(){trip={t0:mode==='idle'?0:now(),end:0,a:0,b:0,w:0,log:[],pa:0,pb:0};renderCounts();renderLog();$('trip').textContent='0:00'}
+function newTrip(){cup=100;amp=0;if($('cupPct'))$('cupPct').textContent='100';trip={t0:mode==='idle'?0:now(),end:0,a:0,b:0,w:0,log:[],pa:0,pb:0};renderCounts();renderLog();$('trip').textContent='0:00'}
 function resetCal(){cal={t:0,sum:[0,0,0],ft:0,fw:[0,0,0]};gLP=null;lastT=0;G=null;F=null}
 function renderCounts(){$('nA').textContent=trip.a;$('nB').textContent=trip.b;$('nW').textContent=trip.w}
 function renderLog(){
@@ -219,7 +317,7 @@ function setText(w,s){if(w!==curW){$('word').textContent=w;curW=w}if(s!==curS){$
 function prog(p){const el=$('prog');if(p<0){el.hidden=true;return}el.hidden=false;$('progI').style.width=Math.min(100,p*100)+'%'}
 function note(t){$('note').textContent=t}
 
-function initAudio(){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();if(actx.resume)actx.resume()}catch(e){}}
+function initAudio(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();if(actx.resume)actx.resume()}catch(e){}}
 function tone(f,d,delay=0){
   if(!actx||!S.sound)return;
   try{const o=actx.createOscillator(),gn=actx.createGain(),t0=actx.currentTime+delay;
@@ -265,17 +363,18 @@ function feed(g,dt,t){
     if(ev.type!==hard)ev={type:hard,since:t,peak:0,fired:false,rec:null};
     ev.peak=Math.max(ev.peak,Math.abs(v));
     if(!ev.fired&&t-ev.since>=rp.hold&&t>=cool){ev.fired=true;cool=t+2;ev.rec=fire(hard,ev.peak,t)}
-    if(ev.rec&&ev.peak>ev.rec.pk){ev.rec.pk=ev.peak;renderLog()}
+    if(ev.rec&&ev.peak>ev.rec.pk){ev.rec.pk=ev.peak;renderLog();const want=spillFor(hard,ev.peak);spill(want-ev.rec.sp);ev.rec.sp=want}
   }else ev={type:null};
   if(warn!==wz.type){
-    if(wz.type&&!wz.hit&&t-wz.since>=.5){trip.w++;renderCounts();tone(520,.07)}
+    if(wz.type&&!wz.hit&&t-wz.since>=.5){trip.w++;renderCounts();tone(520,.07);spill(3)}
     wz={type:warn,since:t,hit:false};
   }
   if(ev.fired&&ev.type===wz.type)wz.hit=true;
 }
 
+function spillFor(type,pk){const th=type==='a'?S.acc:S.brk;return Math.min(35,(type==='a'?12:15)+60*Math.max(0,pk-th))}
 function fire(type,pk,t){
-  const rec={type,pk,at:t-trip.t0};
+  const rec={type,pk,at:t-trip.t0,sp:spillFor(type,pk)};spill(rec.sp);
   if(type==='a')trip.a++;else trip.b++;
   trip.log.unshift(rec);lastFire={t,type};
   renderCounts();renderLog();
@@ -292,7 +391,7 @@ function drawBar(v){
 }
 function placeZones(){$('zA').style.height=(50-S.acc/RANGE*50)+'%';$('zB').style.height=(50-S.brk/RANGE*50)+'%'}
 function frame(){
-  const t=now();
+  const t=now();drawCup(t);
   if(mode==='run'){
     shown=ema;
     $('pk').textContent='Peak +'+trip.pa.toFixed(2)+' / −'+Math.abs(trip.pb).toFixed(2)+' g';
@@ -335,20 +434,48 @@ function startDemo(){
     feed(from+(to-from)*s+(Math.random()-.5)*.03,.05,t);
   },50);
 }
-function stop(){
+let lastSrc=null;
+function stop(){lastSrc=src;
   motionOn=false;
   if(demoTimer){clearInterval(demoTimer);demoTimer=null}
   if(wake){try{wake.release()}catch(e){}wake=null}
   mode='idle';src=null;running(false);prog(-1);$('demoChip').hidden=true;
   document.body.dataset.l='';drawBar(0);$('gval').textContent='0.00';
+  const wasSrc=lastSrc;showSummary(wasSrc);
   const n=trip.a+trip.b;
   setText('Trip done',n?n+' hard event'+(n>1?'s':'')+', '+trip.w+' close call'+(trip.w===1?'':'s'):'No hard events. Smooth driving.');
 }
-function running(on){$('start').textContent=on?'Stop':'Start';$('start').classList.toggle('on',on);$('demo').disabled=on;if(on)keepAwake()}
+function showSummary(from){
+  const mins=(now()-trip.t0)/60,score=Math.round(cup),stars=score>=90?3:score>=75?2:score>=50?1:0;
+  const counted=from==='sensor'&&mins>=3;
+  const hr=new Date().getHours(),T={cup,score,stars,mins,night:hr>=19||hr<5,prev:P.last};
+  $('sumStars').innerHTML=[0,1,2].map(i=>starSVG(i<stars)).join('');
+  $('sumTitle').textContent=['Keep practicing','Some spills','Good trip','Smooth trip'][stars];
+  $('sumScore').textContent=score;
+  $('sumLine').textContent='Cup '+score+'% full · '+Math.max(1,Math.round(mins))+' min · '+trip.a+' hard start'+(trip.a===1?'':'s')+' · '+trip.b+' hard stop'+(trip.b===1?'':'s')+' · '+trip.w+' close call'+(trip.w===1?'':'s');
+  let newB=[];
+  if(counted){
+    P.trips++;P.xp+=Math.round(mins*(1+stars));P.streak=stars===3?P.streak+1:0;P.best=Math.max(P.best||0,score);
+    if(!trip.b)P.noB++;if(!trip.a)P.noA++;
+    for(const b of BADGES)if(!P.badges[b[0]]&&b[3](P,T)){P.badges[b[0]]=Date.now();newB.push(b)}
+    P.last=stars;P.hist.unshift({d:Date.now(),score,stars,mins:Math.round(mins),a:trip.a,b:trip.b,w:trip.w});P.hist=P.hist.slice(0,30);saveP();
+    $('sumStreak').style.color=stars===3?'var(--go)':'var(--dim)';
+    $('sumStreak').textContent=stars===3?'Smooth streak: '+P.streak+(P.streak>1?' trips in a row':' trip'):'Streak reset. Next smooth trip starts a new one.';
+    $('sumNote').textContent='+'+Math.round(mins*(1+stars))+' XP';
+  }else{
+    $('sumStreak').textContent='';
+    $('sumNote').textContent=from==='demo'?'Demo trips don\u2019t count toward your progress.':'Trips under 3 minutes don\u2019t count toward streaks and badges.';
+  }
+  $('sumBadges').innerHTML=newB.map(b=>'<div class="bdg">'+badgeSVG(true)+'<b>New: '+b[1]+'</b><span>'+b[2]+'</span></div>').join('');
+  $('sum').hidden=false;renderMe();
+  if(stars===3)[523,659,784].forEach((f,i)=>tone(f,.18,i*.15));
+}
+function running(on){document.body.classList.toggle('driving',on);$('start').textContent=on?'Stop':'Start';$('start').classList.toggle('on',on);$('demo').disabled=on;if(on)keepAwake()}
 
 $('start').onclick=()=>{mode==='idle'?startSensor():stop()};
 $('demo').onclick=()=>{if(mode==='idle')startDemo()};
 $('gear').onclick=()=>{$('sheet').hidden=false};
+$('sumDone').onclick=()=>{$('sum').hidden=true;cup=100;$('cupPct').textContent='100';setText('Ready','Tap Start while the car is stopped')};
 $('close').onclick=()=>{$('sheet').hidden=true};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').hidden=true};
 const lab=v=>v.toFixed(2)+' g · '+(v*MPHS).toFixed(1)+' mph per sec';
@@ -405,7 +532,7 @@ $('allow').onclick=async()=>{
   if(!ok)$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;
 };
 $('gateDemo').onclick=()=>{$('gate').hidden=true;startDemo()};
-newTrip();placeZones();requestAnimationFrame(frame);
+newTrip();placeZones();renderMe();requestAnimationFrame(frame);
 const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
 if(!standalone)note('Tip: add to Home Screen for full-screen, offline use.');
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
