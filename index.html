@@ -50,7 +50,7 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
-      SmoothDrive <span class="ver">V1.3</span> <span id="demoChip" class="chip" hidden>Demo</span>
+      SmoothDrive <span class="ver">V1.3.1</span> <span id="demoChip" class="chip" hidden>Demo</span>
     </div>
     <div id="trip" class="trip">0:00</div>
     <button id="gear" class="icon" aria-label="Settings and trip log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
@@ -202,6 +202,7 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
 .log{list-style:none;padding:0;margin:0}
 .log li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 .log .a{color:var(--warn)}.log .b{color:var(--stop)}
+.perm{display:flex;justify-content:space-between;align-items:center;gap:10px}.perm b{display:block}.ps{font-size:14px;color:var(--dim)}.perm button[hidden]{display:none}
 .priv{color:var(--dim);font-size:14px;margin:16px 0 0}
 </style>
 <style>
@@ -291,6 +292,10 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
 <div id="sheet" class="sheet" hidden>
   <div class="panel" role="dialog" aria-label="Settings">
     <h2>Settings</h2>
+    <h3 style="margin-top:6px">Permissions</h3>
+    <div class="row perm"><div><b>Motion sensor</b><span id="pmS" class="ps"></span></div><button id="pmBtn">Turn on</button></div>
+    <div class="row perm"><div><b>Location (trip routes)</b><span id="plS" class="ps"></span></div><button id="plBtn">Turn on</button></div>
+    <p id="permHelp" class="priv" style="color:var(--warn)"></p>
     <div class="row"><div class="sl"><label for="sA">Hard start at</label><output id="oA"></output></div><input id="sA" type="range" min="0.15" max="0.50" step="0.01"></div>
     <div class="row"><div class="sl"><label for="sB">Hard stop at</label><output id="oB"></output></div><input id="sB" type="range" min="0.15" max="0.60" step="0.01"></div>
     <div class="row"><div class="sl"><span>Presets</span></div><div class="seg" id="pre"><button data-a=".20" data-b=".25">Coach</button><button data-a=".30" data-b=".35">Standard</button><button data-a=".40" data-b=".45">Relaxed</button></div></div>
@@ -612,19 +617,34 @@ function running(on){document.body.classList.toggle('driving',on);$('start').tex
 
 $('start').onclick=()=>{mode==='idle'?startSensor():stop()};
 $('demo').onclick=()=>{if(mode==='idle')startDemo()};
-$('gear').onclick=()=>{$('sheet').hidden=false};
+$('gear').onclick=()=>{$('sheet').hidden=false;$('permHelp').textContent='';permStatus()};
 $('sumDone').onclick=()=>{$('sum').hidden=true;cup=100;$('cupPct').textContent='100';idleText()};
 $('trips').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)openTrip(+b.dataset.i)};
 $('tdClose').onclick=()=>{$('tripSheet').hidden=true};
 $('tdStreets').onclick=()=>{S.streets=!S.streets;$('cM').checked=S.streets;save();if(P.hist[tdOpen])renderMap(P.hist[tdOpen])};
 $('cG').checked=!!S.route;$('cM').checked=!!S.streets;
+const LOC_IOS='Location is blocked for SmoothDrive. On iPhone open Settings › Privacy & Security › Location Services. Make sure it is on, then tap Safari Websites › While Using the App. Reopen SmoothDrive and tap Turn on again.';
+const LOC_AND='Location is blocked. In Chrome open tmcollectables.github.io/smoothdrive, tap the icon left of the address › Permissions › Location › Allow. Also check that Location is on in your phone settings.';
+async function geoState(){try{return(await navigator.permissions.query({name:'geolocation'})).state}catch(e){return'unknown'}}
+async function permStatus(){
+  $('pmS').textContent=sensorOK?'Allowed':'Off';$('pmBtn').hidden=sensorOK;
+  const st=await geoState();
+  const lab={granted:'Allowed',denied:'Blocked',prompt:'Not asked yet'}[st]||(S.route?'Allowed':'Not asked yet');
+  $('plS').textContent=lab+(S.route?' · recording routes':' · routes off');
+  $('plBtn').hidden=st==='granted'&&S.route;
+}
+function askLocation(){return new Promise(r=>{if(!navigator.geolocation)return r(false);navigator.geolocation.getCurrentPosition(()=>r(true),()=>r(false),{enableHighAccuracy:true,timeout:15000})})}
+async function turnOnLocation(){
+  $('permHelp').textContent='Waiting for location…';
+  const ok=await askLocation();
+  if(ok){S.route=true;$('cG').checked=true;save();$('permHelp').textContent='Location is on. Trip routes will be recorded.'}
+  else{S.route=false;$('cG').checked=false;save();$('permHelp').textContent=isIOS?LOC_IOS:LOC_AND}
+  permStatus();return ok;
+}
+$('plBtn').onclick=turnOnLocation;
+$('pmBtn').onclick=async()=>{const ok=await enableSensor($('permHelp'));if(ok)$('permHelp').textContent='Motion sensor is on.';permStatus()};
 $('cM').onchange=e=>{S.streets=e.target.checked;save()};
-$('cG').onchange=e=>{
-  S.route=e.target.checked;save();
-  if(S.route){if(!navigator.geolocation){note('This phone has no location service.');S.route=false;e.target.checked=false;save();return}
-    navigator.geolocation.getCurrentPosition(()=>note('Route recording is on.'),()=>{S.route=false;e.target.checked=false;save();
-      note(isIOS?'Location blocked. iPhone Settings › Privacy & Security › Location Services › Safari Websites › While Using.':'Location blocked. In Chrome, allow Location for this site.')},{enableHighAccuracy:true,timeout:15000})}
-};
+$('cG').onchange=e=>{if(e.target.checked){turnOnLocation()}else{S.route=false;save();permStatus()}};
 $('tripSheet').onclick=e=>{if(e.target.id==='tripSheet')$('tripSheet').hidden=true};
 function setDet(on){document.body.classList.toggle('details',on);$('det').textContent=on?'Hide details':'Show details'}
 $('det').onclick=()=>{S.details=!S.details;setDet(S.details);save()};
