@@ -50,11 +50,23 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
-      SmoothDrive <span class="ver">V1.3.1</span> <span id="demoChip" class="chip" hidden>Demo</span>
+      SmoothDrive <span class="ver" id="ver">V1.4</span> <span id="demoChip" class="chip" hidden>Demo</span>
     </div>
     <div id="trip" class="trip">0:00</div>
     <button id="gear" class="icon" aria-label="Settings and trip log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   </header>
+<style>
+.upd{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--panel);border:1px solid var(--go)}
+.upd[hidden]{display:none}
+.upd b{font-size:17px}.upd p{margin:0;color:var(--dim);font-size:15px}
+.upd .row2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+body.driving .upd{display:none}
+</style>
+  <section id="upd" class="upd" hidden aria-live="polite">
+    <b id="updTitle">Update available</b>
+    <p id="updNotes"></p>
+    <div class="row2"><button id="updNow" class="primary">Update now</button><button id="updLater">Later</button></div>
+  </section>
 
 <style>
 .cluster{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-height:340px}
@@ -311,6 +323,8 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
       <button id="recal">Recalibrate</button>
       <button id="reset">New trip</button>
     </div>
+    <h3>App version</h3>
+    <div class="row perm"><div><b id="verLine">V1.4</b><span id="updStatus" class="ps">Up to date as far as we know</span></div><button id="chk">Check for updates</button></div>
     <h3>Live sensor</h3>
     <ul class="log"><li><span>Sample rate</span><span id="dR">–</span></li><li><span>Forward g (raw)</span><span id="dF">–</span></li><li><span>Sideways g</span><span id="dS">–</span></li><li><span>Total flat motion g</span><span id="dH">–</span></li></ul>
     <h3>This trip</h3>
@@ -725,7 +739,38 @@ $('gateDemo').onclick=()=>{$('gate').hidden=true;startDemo()};
 newTrip();placeZones();setDet(!!S.details);renderMe();idleText();requestAnimationFrame(frame);
 const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
 if(!standalone)note('Tip: add to Home Screen for full-screen, offline use.');
-try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+const APP_VERSION='1.4';
+$('ver').textContent='V'+APP_VERSION;$('verLine').textContent='SmoothDrive V'+APP_VERSION;
+const swOK='serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost');
+let reg=null,latest=null,laterFor=null;
+const newer=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0}return false};
+function swAsk(msg){return new Promise(res=>{const sw=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!sw)return res(null);
+  const ch=new MessageChannel();const t=setTimeout(()=>res(null),4000);ch.port1.onmessage=e=>{clearTimeout(t);res(e.data)};sw.postMessage(msg,[ch.port2])})}
+async function checkUpdates(manual){
+  if(manual)$('updStatus').textContent='Checking…';
+  let info=null;
+  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(r.ok)info=await r.json()}catch(e){}
+  if(!info||!info.version){if(manual)$('updStatus').textContent='Could not check. Are you online?';return}
+  latest=info;
+  if(newer(info.version,APP_VERSION)){
+    try{if(reg)reg.update()}catch(e){}
+    $('updStatus').textContent='V'+info.version+' is available';
+    if(manual||laterFor!==info.version){$('updTitle').textContent='Update available: V'+info.version;$('updNotes').textContent=String(info.notes||'');$('upd').hidden=false;if(manual)$('sheet').hidden=true}
+  }else $('updStatus').textContent='You have the latest version';
+}
+async function applyUpdate(){
+  const b=$('updNow');b.disabled=true;b.textContent='Downloading…';
+  try{if(reg)await reg.update()}catch(e){}
+  for(let i=0;i<40;i++){const r=await swAsk('info');if(r&&latest&&r.available===latest.version)break;await new Promise(z=>setTimeout(z,500))}
+  const r=await swAsk('apply');
+  if(r&&r.ok){b.textContent='Restarting…';location.reload()}
+  else{b.disabled=false;b.textContent='Update now';$('updNotes').textContent='The update has not finished downloading. Stay online and try again in a minute.'}
+}
+$('updNow').onclick=applyUpdate;
+$('updLater').onclick=()=>{laterFor=latest&&latest.version;$('upd').hidden=true};
+$('chk').onclick=()=>checkUpdates(true);
+if(swOK){navigator.serviceWorker.register('sw.js').then(r=>{reg=r}).catch(()=>{});setTimeout(()=>checkUpdates(false),2500)}
+else $('updStatus').textContent='Updates are checked when installed from your site';
 }
 </script>
 </body>
