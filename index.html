@@ -50,16 +50,22 @@ body[data-l=warn] #flash,body[data-l=hard] #flash{opacity:1}
   <header class="top">
     <div class="brand">
       <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1c1f22"/><rect x="26" y="8" width="12" height="48" rx="6" fill="#2c3034"/><rect x="26" y="16" width="12" height="16" rx="4" fill="#34c27a"/><rect x="26" y="32" width="12" height="14" rx="4" fill="#ff5544"/><rect x="18" y="31" width="28" height="2" fill="#f3f4f2"/></svg>
-      SmoothDrive <span class="ver">V1.1</span> <span id="demoChip" class="chip" hidden>Demo</span>
+      SmoothDrive <span class="ver">V1.2</span> <span id="demoChip" class="chip" hidden>Demo</span>
     </div>
     <div id="trip" class="trip">0:00</div>
     <button id="gear" class="icon" aria-label="Settings and trip log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   </header>
 
 <style>
-.cluster{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:16px;min-height:340px}
+.cluster{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-height:340px}
+body.details .cluster{grid-template-columns:minmax(0,1fr) 70px}
+.meter,.g,.pk{display:none!important}
+body.details .meter{display:flex!important}body.details .g,body.details .pk{display:block!important}
+.readout{align-items:center;text-align:center}
+.cupwrap{margin-inline:auto}
+.detbtn{background:none;border:0;min-height:44px;color:var(--dim);text-decoration:underline;font-size:15px;padding:0 8px}
 .readout{display:flex;flex-direction:column;justify-content:center;gap:6px}
-.word{font-weight:800;font-size:clamp(32px,9vw,56px);line-height:1;letter-spacing:-.01em;text-wrap:balance;transition:color .2s}
+.word{font-weight:800;font-size:clamp(36px,11vw,64px);line-height:1;letter-spacing:-.01em;text-wrap:balance;transition:color .2s}
 body[data-l=warn] .word{color:var(--warn)}
 body[data-l=hard] .word{color:var(--stop)}
 .sub{color:var(--dim);font-size:17px;max-width:26ch}
@@ -67,7 +73,7 @@ body[data-l=hard] .word{color:var(--stop)}
 .prog[hidden]{display:none}
 .prog i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
 .g{margin-top:6px;font-weight:700;font-size:clamp(28px,8vw,44px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cupwrap{position:relative;width:min(100%,300px);aspect-ratio:240/280;margin-top:8px}
+.cupwrap{position:relative;width:min(100%,330px);aspect-ratio:240/280;margin-top:8px}
 .cupwrap svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .cuppct{position:absolute;left:0;right:0;top:48%;text-align:center;font-weight:800;font-size:clamp(26px,8vw,40px);color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.45);font-variant-numeric:tabular-nums}
 .cuppct small{font-size:.45em;font-weight:600}
@@ -97,6 +103,7 @@ body[data-l=hard] .word{color:var(--stop)}
         <div class="cuppct"><span id="cupPct">100</span><small>% full</small></div></div>
       <div class="g"><span id="gval">0.00</span><small>g</small></div>
       <div id="pk" class="pk">Peak +0.00 / −0.00 g</div>
+      <button id="det" class="detbtn">Show details</button>
     </div>
     <div class="meter" aria-hidden="true">
       <span class="ml">Gas</span>
@@ -141,6 +148,21 @@ body:not(.driving) .counts{display:none}
 .bdg{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:center;font-size:13px;line-height:1.2}
 .bdg svg{width:34px;height:34px}
 .bdg.off{opacity:.38}
+.sec{font-size:17px;margin:10px 0 0}
+#tdStars svg{width:34px;height:34px}
+.trips{list-style:none;margin:0;padding:0}
+.trips li{border-bottom:1px solid var(--line)}
+.trips button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;background:none;border:0;border-radius:0;padding:10px 2px;text-align:start;min-height:56px}
+.trips .when{display:block;font-weight:600}.trips .meta{display:block;font-size:13px;color:var(--dim)}
+.trips .sc{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;min-width:2.2em;text-align:end}
+.mini{display:flex;gap:2px}.mini svg{width:16px;height:16px}
+.trips .empty{padding:12px 2px;color:var(--dim)}
+.tl{position:relative;height:44px;margin:14px 0 6px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.tl i{position:absolute;top:6px;bottom:6px;width:5px;margin-left:-2px;border-radius:3px}
+.tl .a{background:var(--warn)}.tl .b{background:var(--stop)}.tl .w{background:#8a7a4a;top:14px;bottom:14px}
+.tlx{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--dim);margin:8px 0}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
 </style>
   <section class="controls">
     <button id="start" class="primary">Start</button>
@@ -151,6 +173,9 @@ body:not(.driving) .counts{display:none}
     <div class="lvl"><div><span class="ml">Level</span><b id="lvName">Learner</b></div><span id="xpTxt" class="ml">0 / 120 XP</span></div>
     <div class="xpbar"><i id="xpBar"></i></div>
     <div class="stats3"><div><b id="stStreak">0</b><span>Smooth streak</span></div><div><b id="stBest">–</b><span>Best score</span></div><div><b id="stTrips">0</b><span>Trips</span></div></div>
+    <h3 class="sec">Recent trips</h3>
+    <ul class="trips" id="trips"></ul>
+    <h3 class="sec">Badges</h3>
     <div class="badges" id="badges"></div>
   </section>
 </main>
@@ -213,6 +238,51 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
   <p id="sumNote"></p>
   <button id="sumDone" class="primary">Done</button>
 </div>
+<div id="tripSheet" class="sheet" hidden>
+  <div class="panel" role="dialog" aria-label="Trip details">
+    <h2 id="tdTitle"></h2>
+    <div class="stars" id="tdStars" style="margin:8px 0"></div>
+    <div class="big" style="font-size:64px"><span id="tdScore"></span><small> / 100</small></div>
+    <p id="tdLine" style="color:var(--dim);margin:6px 0 0"></p>
+    <div class="tl" id="tdTl"></div>
+    <div class="tlx"><span>Start</span><span id="tdEnd"></span></div>
+    <div class="legend"><span style="--c:var(--warn)">Hard start</span><span style="--c:var(--stop)">Hard stop</span><span style="--c:#8a7a4a">Close call</span></div>
+    <ul class="log" id="tdLog"></ul>
+    <div class="btns"><button id="tdClose" class="primary" style="flex:1">Close</button></div>
+  </div>
+</div>
+<style>
+.intro{justify-content:space-between}
+.intro .step{display:flex;flex-direction:column;gap:16px;flex:1;justify-content:center}
+.intro .step[hidden]{display:none}
+.intro .pic{width:min(70%,240px);aspect-ratio:1;align-self:center}
+.intro .pic svg{width:100%;height:100%}
+.intro .tips{margin:0;padding-left:1.2em;color:var(--dim);font-size:17px;display:grid;gap:6px}
+.dots{display:flex;gap:8px;justify-content:center;margin:8px 0}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--ink)}
+.inav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+</style>
+<div id="intro" class="gate intro" hidden role="dialog" aria-label="Welcome to SmoothDrive">
+  <div class="step" data-s="0">
+    <div class="pic"><svg viewBox="0 0 240 280"><path d="M30 20 L210 20 L190 258 Q189 270 177 270 L63 270 Q51 270 50 258 Z" fill="#1c1f22" stroke="#9aa1a6" stroke-width="4"/><path d="M36 70 Q120 50 205 78 L190 258 Q189 270 177 270 L63 270 Q51 270 50 258 Z" fill="#2f8ce6"/><circle cx="214" cy="40" r="7" fill="#6cc4ff"/><circle cx="226" cy="64" r="5" fill="#6cc4ff"/></svg></div>
+    <h2>Keep the cup full</h2>
+    <p>Every trip starts with a full cup of water. Hard starts and hard stops spill it. Finish with a full cup to earn 3 stars, build your streak and unlock badges.</p>
+  </div>
+  <div class="step" data-s="1" hidden>
+    <div class="pic"><svg viewBox="0 0 240 240"><rect x="10" y="150" width="220" height="70" rx="18" fill="#1c1f22"/><rect x="104" y="112" width="32" height="46" rx="6" fill="#2c3034"/><rect x="78" y="20" width="84" height="150" rx="14" fill="#121416" stroke="#9aa1a6" stroke-width="5"/><rect x="92" y="40" width="56" height="96" rx="4" fill="#2f8ce6"/><path d="M60 196 h120" stroke="#34c27a" stroke-width="6" stroke-linecap="round"/></svg></div>
+    <h2>Mount the phone</h2>
+    <ul class="tips"><li>Use a dash or vent holder. Never hold it or leave it loose.</li><li>Any angle works. The app learns it each trip.</li><li>Set it up before you drive. No tapping while moving.</li></ul>
+  </div>
+  <div class="step" data-s="2" hidden>
+    <div class="pic"><svg viewBox="0 0 240 240"><rect x="78" y="30" width="84" height="150" rx="14" fill="#121416" stroke="#9aa1a6" stroke-width="5"/><path d="M48 70 q-22 35 0 70M28 54 q-34 51 0 102M192 70 q22 35 0 70M212 54 q34 51 0 102" fill="none" stroke="#34c27a" stroke-width="6" stroke-linecap="round"/></svg></div>
+    <h2>Turn on the motion sensor</h2>
+    <p>SmoothDrive feels the car move through your phone's motion sensor. Nothing leaves your phone.</p>
+    <button id="introAllow" class="primary">Allow motion sensor</button>
+    <p id="introHelp" class="help"></p>
+  </div>
+  <div class="dots" id="introDots"><i class="on"></i><i></i><i></i></div>
+  <div class="inav"><button id="introBack">Back</button><button id="introNext" class="primary">Next</button></div>
+</div>
 <div id="sheet" class="sheet" hidden>
   <div class="panel" role="dialog" aria-label="Settings">
     <h2>Settings</h2>
@@ -223,6 +293,7 @@ input[type=checkbox]{width:24px;height:24px;accent-color:var(--go)}
     <div class="row tog"><label for="cS">Beep on events</label><input id="cS" type="checkbox"></div>
     <div class="row tog"><label for="cV">Vibrate (Android)</label><input id="cV" type="checkbox"></div>
     <div class="btns">
+      <button id="replay">Replay intro</button>
       <button id="flip">Readings backwards? Flip</button>
       <button id="recal">Recalibrate</button>
       <button id="reset">New trip</button>
@@ -243,7 +314,7 @@ const RANGE=0.6,G0=9.80665,MPHS=21.937;
 const S={acc:0.20,brk:0.25,sound:true,buzz:true,flip:false,resp:'raw'};
 const RESP={raw:{tau:.001,hold:.05},precise:{tau:.03,hold:.1},normal:{tau:.12,hold:.2},smooth:{tau:.3,hold:.4}};
 try{Object.assign(S,JSON.parse(localStorage.getItem('smoothdrive')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('smoothdrive',JSON.stringify({acc:S.acc,brk:S.brk,sound:S.sound,buzz:S.buzz,resp:S.resp}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('smoothdrive',JSON.stringify({acc:S.acc,brk:S.brk,sound:S.sound,buzz:S.buzz,resp:S.resp,details:!!S.details}))}catch(e){}};
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 const len=a=>Math.sqrt(dot(a,a));
 const sc=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
@@ -281,8 +352,29 @@ function renderMe(){
   $('xpTxt').textContent=next?P.xp+' / '+next[0]+' XP':P.xp+' XP · top level';
   $('xpBar').style.width=(next?Math.min(100,(P.xp-LEVELS[i][0])/(next[0]-LEVELS[i][0])*100):100)+'%';
   $('stStreak').textContent=P.streak;$('stBest').textContent=P.best==null?'–':P.best;$('stTrips').textContent=P.trips;
+  renderTrips();
   $('badges').innerHTML=BADGES.map(b=>'<div class="bdg'+(P.badges[b[0]]?'':' off')+'">'+badgeSVG(!!P.badges[b[0]])+'<b>'+b[1]+'</b><span>'+b[2]+'</span></div>').join('');
 }
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function when(ms){const d=new Date(ms);let h=d.getHours(),m=String(d.getMinutes()).padStart(2,'0'),ap=h<12?'AM':'PM';h=h%12||12;return DAYS[d.getDay()]+' '+MON[d.getMonth()]+' '+d.getDate()+' · '+h+':'+m+' '+ap}
+const pl=(n,w)=>n+' '+w+(n===1?'':'s');
+function renderTrips(){
+  const L=$('trips');
+  if(!P.hist.length){L.innerHTML='<li class="empty">No trips yet. Your drives will show up here.</li>';return}
+  L.innerHTML=P.hist.map((h,i)=>{const dur=h.dur!=null?h.dur:(h.mins||0)*60;
+    return '<li><button data-i="'+i+'"><span><span class="when">'+when(+h.d)+'</span><span class="meta">'+Math.max(1,Math.round(dur/60))+' min · '+pl(+h.a||0,'start')+' · '+pl(+h.b||0,'stop')+(h.c===false?' · not counted':'')+'</span></span><span class="mini">'+[0,1,2].map(k=>starSVG(k<(+h.stars||0))).join('')+'</span><span class="sc">'+(+h.score||0)+'</span></button></li>'}).join('');
+}
+function openTrip(i){
+  const h=P.hist[i];if(!h)return;const dur=Math.max(1,h.dur!=null?h.dur:(h.mins||0)*60),ev=h.ev||[];
+  $('tdTitle').textContent=when(+h.d);$('tdStars').innerHTML=[0,1,2].map(k=>starSVG(k<(+h.stars||0))).join('');
+  $('tdScore').textContent=+h.score||0;
+  $('tdLine').textContent=fmt(dur)+' long · '+pl(+h.a||0,'hard start')+' · '+pl(+h.b||0,'hard stop')+' · '+pl(+h.w||0,'close call');
+  $('tdTl').innerHTML=ev.map(e=>'<i class="'+(e[0]==='a'?'a':e[0]==='b'?'b':'w')+'" style="left:'+Math.min(100,Math.max(0,+e[1]/dur*100)).toFixed(1)+'%"></i>').join('');
+  $('tdEnd').textContent=fmt(dur);
+  $('tdLog').innerHTML=ev.length?ev.map(e=>'<li><span class="'+(e[0]==='w'?'':e[0])+'">'+fmt(+e[1])+' · '+(e[0]==='a'?'Hard start':e[0]==='b'?'Hard stop':'Close call')+'</span><span>'+(e[0]==='w'?'':(+e[2]).toFixed(2)+' g')+'</span></li>').join(''):'<li>No spills. Perfect trip.</li>';
+  $('tripSheet').hidden=false;
+}
+function idleText(){setText(P.streak>0?'Ready to drive':'Ready','Smooth streak: '+P.streak+(P.streak?'. Keep it going!':'')+' · tap Start while stopped')}
 function spill(n){if(n<=0)return;cup=Math.max(0,cup-n);amp=Math.min(22,amp+6+n*.6);
   for(let k=0;k<Math.min(10,2+n/3);k++)drops.push({x:(Math.random()<.5?34:206)+(Math.random()-.5)*10,y:22,vx:(Math.random()-.5)*60,vy:-60-Math.random()*60,life:1.2});
   $('cupPct').textContent=Math.round(cup)}
@@ -300,7 +392,7 @@ function drawCup(t){
     $('drops').innerHTML=h}else if($('drops').innerHTML)$('drops').innerHTML='';
 }
 
-function newTrip(){cup=100;amp=0;if($('cupPct'))$('cupPct').textContent='100';trip={t0:mode==='idle'?0:now(),end:0,a:0,b:0,w:0,log:[],pa:0,pb:0};renderCounts();renderLog();$('trip').textContent='0:00'}
+function newTrip(){cup=100;amp=0;if($('cupPct'))$('cupPct').textContent='100';trip={t0:mode==='idle'?0:now(),end:0,a:0,b:0,w:0,log:[],cc:[],pa:0,pb:0};renderCounts();renderLog();$('trip').textContent='0:00'}
 function resetCal(){cal={t:0,sum:[0,0,0],ft:0,fw:[0,0,0]};gLP=null;lastT=0;G=null;F=null}
 function renderCounts(){$('nA').textContent=trip.a;$('nB').textContent=trip.b;$('nW').textContent=trip.w}
 function renderLog(){
@@ -337,10 +429,10 @@ function onMotion(e){
   const l=e.acceleration;
   const lin=(l&&l.x!=null)?[l.x,l.y,l.z]:sub(aig,gLP);
   if(mode==='down'){
-    if(len(lin)>0.6){cal.t=0;cal.sum=[0,0,0];setText('Hold still','Car stopped, phone in its mount');prog(0);return}
+    if(len(lin)>0.6){cal.t=0;cal.sum=[0,0,0];setText('Hold still','Step 1 of 2 · keep the car stopped');prog(0);return}
     for(let i=0;i<3;i++)cal.sum[i]+=aig[i];
     cal.t+=dt;prog(cal.t/2);
-    if(cal.t>=2){G=unit(cal.sum);mode='fwd';setText('Pull away','Drive off straight at a normal pace');prog(0)}
+    if(cal.t>=2){G=unit(cal.sum);mode='fwd';setText('Pull away','Step 2 of 2 · drive off straight, normal pace');prog(0)}
     return;
   }
   const h=sub(lin,sc(G,dot(lin,G)));
@@ -366,7 +458,7 @@ function feed(g,dt,t){
     if(ev.rec&&ev.peak>ev.rec.pk){ev.rec.pk=ev.peak;renderLog();const want=spillFor(hard,ev.peak);spill(want-ev.rec.sp);ev.rec.sp=want}
   }else ev={type:null};
   if(warn!==wz.type){
-    if(wz.type&&!wz.hit&&t-wz.since>=.5){trip.w++;renderCounts();tone(520,.07);spill(3)}
+    if(wz.type&&!wz.hit&&t-wz.since>=.5){trip.w++;trip.cc.push(t-trip.t0);renderCounts();tone(520,.07);spill(3)}
     wz={type:warn,since:t,hit:false};
   }
   if(ev.fired&&ev.type===wz.type)wz.hit=true;
@@ -419,7 +511,7 @@ async function startSensor(){
   src='sensor';resetCal();got=false;mode='down';ema=shown=0;
   motionOn=true;
   newTrip();trip.t0=now();running(true);
-  setText('Hold still','Car stopped, phone in its mount');prog(0);note('');
+  setText('Hold still','Step 1 of 2 · keep the car stopped');prog(0);note('');
   setTimeout(()=>{if(src==='sensor'&&!got)note('No sensor data. Previews block motion sensors; open the app from your own site, or try Demo.')},2000);
 }
 function startDemo(){
@@ -458,13 +550,17 @@ function showSummary(from){
     P.trips++;P.xp+=Math.round(mins*(1+stars));P.streak=stars===3?P.streak+1:0;P.best=Math.max(P.best||0,score);
     if(!trip.b)P.noB++;if(!trip.a)P.noA++;
     for(const b of BADGES)if(!P.badges[b[0]]&&b[3](P,T)){P.badges[b[0]]=Date.now();newB.push(b)}
-    P.last=stars;P.hist.unshift({d:Date.now(),score,stars,mins:Math.round(mins),a:trip.a,b:trip.b,w:trip.w});P.hist=P.hist.slice(0,30);saveP();
+    P.last=stars;
     $('sumStreak').style.color=stars===3?'var(--go)':'var(--dim)';
     $('sumStreak').textContent=stars===3?'Smooth streak: '+P.streak+(P.streak>1?' trips in a row':' trip'):'Streak reset. Next smooth trip starts a new one.';
     $('sumNote').textContent='+'+Math.round(mins*(1+stars))+' XP';
   }else{
     $('sumStreak').textContent='';
     $('sumNote').textContent=from==='demo'?'Demo trips don\u2019t count toward your progress.':'Trips under 3 minutes don\u2019t count toward streaks and badges.';
+  }
+  if(from==='sensor'){
+    const ev=trip.log.map(r=>[r.type,Math.round(r.at),+r.pk.toFixed(2)]).concat(trip.cc.map(x=>['w',Math.round(x),0])).sort((x,y)=>x[1]-y[1]);
+    P.hist.unshift({d:Date.now(),score,stars,dur:Math.round(mins*60),a:trip.a,b:trip.b,w:trip.w,c:counted,ev});P.hist=P.hist.slice(0,50);saveP();
   }
   $('sumBadges').innerHTML=newB.map(b=>'<div class="bdg">'+badgeSVG(true)+'<b>New: '+b[1]+'</b><span>'+b[2]+'</span></div>').join('');
   $('sum').hidden=false;renderMe();
@@ -475,7 +571,12 @@ function running(on){document.body.classList.toggle('driving',on);$('start').tex
 $('start').onclick=()=>{mode==='idle'?startSensor():stop()};
 $('demo').onclick=()=>{if(mode==='idle')startDemo()};
 $('gear').onclick=()=>{$('sheet').hidden=false};
-$('sumDone').onclick=()=>{$('sum').hidden=true;cup=100;$('cupPct').textContent='100';setText('Ready','Tap Start while the car is stopped')};
+$('sumDone').onclick=()=>{$('sum').hidden=true;cup=100;$('cupPct').textContent='100';idleText()};
+$('trips').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)openTrip(+b.dataset.i)};
+$('tdClose').onclick=()=>{$('tripSheet').hidden=true};
+$('tripSheet').onclick=e=>{if(e.target.id==='tripSheet')$('tripSheet').hidden=true};
+function setDet(on){document.body.classList.toggle('details',on);$('det').textContent=on?'Hide details':'Show details'}
+$('det').onclick=()=>{S.details=!S.details;setDet(S.details);save()};
 $('close').onclick=()=>{$('sheet').hidden=true};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').hidden=true};
 const lab=v=>v.toFixed(2)+' g · '+(v*MPHS).toFixed(1)+' mph per sec';
@@ -489,7 +590,7 @@ $('pre').onclick=e=>{const d=e.target.dataset;if(!d||!d.a)return;S.acc=+d.a;S.br
 $('cS').checked=S.sound;$('cS').onchange=e=>{S.sound=e.target.checked;save()};
 $('cV').checked=S.buzz;$('cV').onchange=e=>{S.buzz=e.target.checked;save()};
 $('flip').onclick=()=>{S.flip=!S.flip;note(S.flip?'Direction flipped.':'Direction restored.')};
-$('recal').onclick=()=>{if(src==='sensor'){resetCal();mode='down';setText('Hold still','Car stopped, phone in its mount');prog(0);$('sheet').hidden=true}else note('Recalibrate works during a real trip.')};
+$('recal').onclick=()=>{if(src==='sensor'){resetCal();mode='down';setText('Hold still','Step 1 of 2 · keep the car stopped');prog(0);$('sheet').hidden=true}else note('Recalibrate works during a real trip.')};
 $('reset').onclick=()=>{const m=mode;newTrip();if(m!=='idle')trip.t0=now()};
 
 let sensorOK=false,motionOn=false,dmCount=0,genState='not tried',permState='unknown',gen=null;
@@ -520,7 +621,25 @@ async function checkPerm(){try{const r=await navigator.permissions.query({name:'
 function showDiag(){$('gateDiag').textContent='Permission: '+permState+' · motion events: '+dmCount+' · sensor API: '+genState}
 function waitForSensor(ms){return new Promise(r=>{const t0=Date.now();const tick=()=>{if(sensorOK||Date.now()-t0>ms)r(sensorOK);else setTimeout(tick,100)};tick()})}
 setTimeout(()=>{if(!sensorOK)startGeneric()},800);
-setTimeout(async()=>{if(!sensorOK){await checkPerm();$('gate').hidden=false;showDiag()}},1500);
+setTimeout(async()=>{if(!sensorOK&&$('intro').hidden){await checkPerm();$('gate').hidden=false;showDiag()}},1500);
+async function enableSensor(help){
+  initAudio();help.textContent='';
+  if(needsAsk){let r='error';try{r=await DeviceMotionEvent.requestPermission()}catch(e){}
+    if(isIOS&&r!=='granted'){help.textContent=HELP_IOS;return false}}
+  startGeneric();const ok=await waitForSensor(2500);
+  if(!ok)help.textContent=isIOS?HELP_IOS:HELP_AND;return ok;
+}
+let step=0;const onboarded=()=>{try{return localStorage.getItem('smoothdrive-intro')==='1'}catch(e){return false}};
+function showStep(n){step=n;for(const el of document.querySelectorAll('#intro .step'))el.hidden=+el.dataset.s!==n;
+  [...$('introDots').children].forEach((d,i)=>d.classList.toggle('on',i===n));
+  $('introBack').style.visibility=n?'visible':'hidden';$('introNext').textContent=n<2?'Next':(sensorOK?'Start driving':'Skip for now')}
+function openIntro(){$('gate').hidden=true;$('intro').hidden=false;showStep(0)}
+function closeIntro(){$('intro').hidden=true;try{localStorage.setItem('smoothdrive-intro','1')}catch(e){}if(!sensorOK&&hasMotion)$('gate').hidden=false}
+$('introNext').onclick=()=>{if(step<2)showStep(step+1);else closeIntro()};
+$('introBack').onclick=()=>{if(step>0)showStep(step-1)};
+$('introAllow').onclick=async()=>{const ok=await enableSensor($('introHelp'));if(ok){$('introAllow').textContent='Motion sensor is on';$('introAllow').disabled=true;showStep(2)}};
+$('replay').onclick=()=>{$('sheet').hidden=true;openIntro()};
+if(!onboarded())openIntro();
 $('allow').onclick=async()=>{
   initAudio();$('gateHelp').textContent='';
   if(needsAsk){
@@ -532,7 +651,7 @@ $('allow').onclick=async()=>{
   if(!ok)$('gateHelp').textContent=isIOS?HELP_IOS:HELP_AND;
 };
 $('gateDemo').onclick=()=>{$('gate').hidden=true;startDemo()};
-newTrip();placeZones();renderMe();requestAnimationFrame(frame);
+newTrip();placeZones();setDet(!!S.details);renderMe();idleText();requestAnimationFrame(frame);
 const standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
 if(!standalone)note('Tip: add to Home Screen for full-screen, offline use.');
 try{if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
